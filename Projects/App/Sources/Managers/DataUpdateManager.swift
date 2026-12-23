@@ -143,19 +143,22 @@ class DataUpdateManager: ObservableObject {
 
         for excelGroup in excelGroups {
             let groupNo = Int16(excelGroup.id)
+            let targetGroup: Group
 
             if let existingGroup = groupsByNo[groupNo] {
-                // Update existing group
                 existingGroup.name = excelGroup.title
                 existingGroup.detail = excelGroup.detail
+                targetGroup = existingGroup
                 print("[DataUpdate] Updated group \(groupNo): \(excelGroup.title)")
             } else {
-                // Add new group
                 let newGroup = Group(no: groupNo, name: excelGroup.title)
                 newGroup.detail = excelGroup.detail
                 modelContext.insert(newGroup)
+                targetGroup = newGroup
                 print("[DataUpdate] Added new group \(groupNo): \(excelGroup.title)")
             }
+
+            replaceContacts(for: targetGroup, from: excelGroup, modelContext: modelContext)
         }
 
         try modelContext.save()
@@ -179,9 +182,9 @@ class DataUpdateManager: ObservableObject {
         for excelPerson in excelPersons {
             let personNo = Int16(excelPerson.id)
             excelPersonNos.insert(personNo)
+            let targetPerson: Person
 
             if let existingPerson = personsByNo[personNo] {
-                // Update existing person
                 existingPerson.name = excelPerson.name
                 existingPerson.nameCharacters = excelPerson.name.getKoreanParts(false) ?? ""
                 existingPerson.nameFirstCharacter = String(excelPerson.name.first ?? Character(""))
@@ -192,15 +195,19 @@ class DataUpdateManager: ObservableObject {
                     existingPerson.areaCharacters = area
                     existingPerson.areaFirstCharacter = String(area.first ?? Character(""))
                     existingPerson.areaFirstCharacters = area.getKoreanChoSeongs(false)
+                } else {
+                    existingPerson.areaCharacters = nil
+                    existingPerson.areaFirstCharacter = nil
+                    existingPerson.areaFirstCharacters = nil
                 }
 
                 existingPerson.email = excelPerson.email.isEmpty ? nil : excelPerson.email
                 existingPerson.job = excelPerson.title.isEmpty ? nil : excelPerson.title
                 existingPerson.group = groupsByNo[Int16(excelPerson.groupId)]
+                targetPerson = existingPerson
 
                 print("[DataUpdate] Updated person \(personNo): \(excelPerson.name)")
             } else {
-                // Add new person
                 let newPerson = Person(
                     no: personNo,
                     name: excelPerson.name,
@@ -221,8 +228,11 @@ class DataUpdateManager: ObservableObject {
                 newPerson.group = groupsByNo[Int16(excelPerson.groupId)]
 
                 modelContext.insert(newPerson)
+                targetPerson = newPerson
                 print("[DataUpdate] Added new person \(personNo): \(excelPerson.name)")
             }
+
+            replaceContacts(for: targetPerson, from: excelPerson, modelContext: modelContext)
         }
 
         // Remove persons that no longer exist in Excel
@@ -234,6 +244,136 @@ class DataUpdateManager: ObservableObject {
         }
 
         try modelContext.save()
+    }
+
+    private func replaceContacts(for group: Group, from excelGroup: DAExcelGroupInfo, modelContext: ModelContext) {
+        for phone in group.phones ?? [] {
+            modelContext.delete(phone)
+        }
+        group.phones = []
+
+        for message in group.messages ?? [] {
+            modelContext.delete(message)
+        }
+        group.messages = []
+
+        for web in group.webs ?? [] {
+            modelContext.delete(web)
+        }
+        group.webs = []
+
+        for excelPhone in excelGroup.phones {
+            let phone = Phone(
+                name: excelPhone.name,
+                number: excelPhone.number,
+                sms: excelPhone.name == "휴대폰"
+            )
+            phone.group = group
+            modelContext.insert(phone)
+        }
+
+        for (name, account) in buildMessageTools(
+            twitter: excelGroup.twitter,
+            facebook: excelGroup.facebook,
+            kakao: excelGroup.kakao,
+            instagram: excelGroup.instagram
+        ) {
+            let message = MessageTool(name: name, account: account)
+            message.group = group
+            modelContext.insert(message)
+        }
+
+        for (name, url) in buildWebs(
+            homepage: excelGroup.web,
+            blog: excelGroup.blog,
+            youtube: excelGroup.youtube,
+            cafe: excelGroup.cafe,
+            cyworld: excelGroup.cyworld
+        ) {
+            let web = Web(name: name, url: url)
+            web.group = group
+            modelContext.insert(web)
+        }
+    }
+
+    private func replaceContacts(for person: Person, from excelPerson: DAExcelPersonInfo, modelContext: ModelContext) {
+        for phone in person.phones ?? [] {
+            modelContext.delete(phone)
+        }
+        person.phones = []
+
+        for message in person.messages ?? [] {
+            modelContext.delete(message)
+        }
+        person.messages = []
+
+        for web in person.webs ?? [] {
+            modelContext.delete(web)
+        }
+        person.webs = []
+
+        for excelPhone in excelPerson.phones {
+            let phone = Phone(
+                name: excelPhone.name,
+                number: excelPhone.number,
+                sms: excelPhone.name == "휴대폰"
+            )
+            phone.person = person
+            modelContext.insert(phone)
+        }
+
+        for (name, account) in buildMessageTools(
+            twitter: excelPerson.twitter,
+            facebook: excelPerson.facebook,
+            kakao: excelPerson.kakao,
+            instagram: excelPerson.instagram
+        ) {
+            let message = MessageTool(name: name, account: account)
+            message.person = person
+            modelContext.insert(message)
+        }
+
+        for (name, url) in buildWebs(
+            homepage: excelPerson.web,
+            blog: excelPerson.blog,
+            youtube: excelPerson.youtube,
+            cafe: excelPerson.cafe,
+            cyworld: excelPerson.cyworld
+        ) {
+            let web = Web(name: name, url: url)
+            web.person = person
+            modelContext.insert(web)
+        }
+    }
+
+    private func buildMessageTools(
+        twitter: String,
+        facebook: String,
+        kakao: String,
+        instagram: String
+    ) -> [(name: String, account: String)] {
+        var tools: [(String, String)] = []
+        if !twitter.isEmpty { tools.append((MessageTool.EntityNames.twitter, twitter)) }
+        if !facebook.isEmpty { tools.append((MessageTool.EntityNames.facebook, facebook)) }
+        if !kakao.isEmpty { tools.append((MessageTool.EntityNames.kakao, kakao)) }
+        if !instagram.isEmpty { tools.append((MessageTool.EntityNames.instagram, instagram)) }
+        return tools
+    }
+
+    private func buildWebs(
+        homepage: String,
+        blog: String,
+        youtube: String,
+        cafe: String,
+        cyworld: String
+    ) -> [(name: String, url: String)] {
+        var webs: [(String, String)] = []
+        if !homepage.isEmpty { webs.append((Web.EntityNames.homepage, homepage)) }
+        if !blog.isEmpty { webs.append((Web.EntityNames.blog, blog)) }
+        if !youtube.isEmpty { webs.append((Web.EntityNames.youtube, youtube)) }
+        if !cafe.isEmpty { webs.append((Web.EntityNames.cafe, cafe)) }
+        if !cyworld.isEmpty { webs.append((Web.EntityNames.cyworld, cyworld)) }
+        return webs
     }
 
     /// Sync event updates from Excel

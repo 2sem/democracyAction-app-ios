@@ -368,9 +368,6 @@ class ExcelDataLoader {
         if !excelGroup.instagram.isEmpty {
             tools.append(("instagram", excelGroup.instagram))
         }
-        if !excelGroup.youtube.isEmpty {
-            tools.append(("youtube", excelGroup.youtube))
-        }
 
         return tools
     }
@@ -391,9 +388,6 @@ class ExcelDataLoader {
         if !excelPerson.instagram.isEmpty {
             tools.append(("instagram", excelPerson.instagram))
         }
-        if !excelPerson.youtube.isEmpty {
-            tools.append(("youtube", excelPerson.youtube))
-        }
 
         return tools
     }
@@ -407,6 +401,9 @@ class ExcelDataLoader {
         }
         if !excelGroup.blog.isEmpty {
             webs.append(("blog", excelGroup.blog))
+        }
+        if !excelGroup.youtube.isEmpty {
+            webs.append(("youtube", excelGroup.youtube))
         }
         if !excelGroup.cafe.isEmpty {
             webs.append(("cafe", excelGroup.cafe))
@@ -427,6 +424,9 @@ class ExcelDataLoader {
         }
         if !excelPerson.blog.isEmpty {
             webs.append(("blog", excelPerson.blog))
+        }
+        if !excelPerson.youtube.isEmpty {
+            webs.append(("youtube", excelPerson.youtube))
         }
         if !excelPerson.cafe.isEmpty {
             webs.append(("cafe", excelPerson.cafe))
